@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BaudBridge Admin</title>
+    <style>
+      :root {
+        --bg: #f0f4f8;
+        --surface: #ffffff;
+        --surface2: #f8fafc;
+        --border: #e2e8f0;
+        --text: #1e293b;
+        --muted: #64748b;
+        --accent: #0284c7;
+        --accent-h: #0369a1;
+        --ok: #16a34a;
+        --warn: #d97706;
+        --bad: #dc2626;
+        --mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+        --radius: 10px;
+        --shadow: 0 1px 3px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        font-size: 14px;
+        color: var(--text);
+        background: var(--bg);
+        min-height: 100vh;
+      }
+
+      /* ── Header ── */
+      .hdr {
+        background: #0f172a;
+        color: #f1f5f9;
+        padding: 0 20px;
+        height: 54px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        box-shadow: 0 2px 10px rgba(0,0,0,.25);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+      .hdr-logo { font-size: 17px; font-weight: 700; color: #38bdf8; letter-spacing: -.3px; white-space: nowrap; }
+      .hdr-sep { width: 1px; height: 22px; background: #334155; }
+      .hdr-conn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #94a3b8; white-space: nowrap; }
+      .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; flex-shrink: 0; }
+      .conn-dot.ok  { background: #22c55e; box-shadow: 0 0 6px #22c55e88; }
+      .conn-dot.bad { background: #ef4444; }
+      .hdr-spacer { flex: 1; }
+      .hdr-refresh-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #94a3b8; }
+      .hdr input {
+        background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+        border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 13px; width: 200px;
+      }
+      .hdr input::placeholder { color: #475569; }
+      .hdr input:focus { outline: none; border-color: #38bdf8; }
+      .hdr select {
+        background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+        border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; width: 72px;
+      }
+      .hdr button {
+        background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+        border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 13px;
+        cursor: pointer; transition: background .15s; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 5px;
+      }
+      .hdr button:hover { background: #334155; }
+      .hdr button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+      .hdr button.primary:hover { background: #0369a1; }
+
+      /* ── Toggle switch ── */
+      .toggle { position: relative; width: 34px; height: 18px; flex-shrink: 0; }
+      .toggle input { display: none; }
+      .toggle .knob {
+        position: absolute; inset: 0; background: #334155; border-radius: 9px;
+        cursor: pointer; transition: background .2s;
+      }
+      .toggle .knob::after {
+        content: ""; position: absolute; width: 14px; height: 14px;
+        background: #fff; border-radius: 50%; top: 2px; left: 2px; transition: transform .2s;
+      }
+      .toggle input:checked + .knob { background: #0284c7; }
+      .toggle input:checked + .knob::after { transform: translateX(16px); }
+
+      /* ── Layout ── */
+      .main { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+      .row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+      /* 黄金分割：左 38.2% / 右 61.8% */
+      .grid-golden { display: grid; grid-template-columns: 38.2fr 61.8fr; gap: 16px; align-items: start; }
+      @media (max-width: 860px) { .grid-golden { grid-template-columns: 1fr; } }
+
+      /* ── Cards ── */
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+      .card-hd {
+        padding: 10px 16px; border-bottom: 1px solid var(--border);
+        display: flex; align-items: center; gap: 8px; background: var(--surface2);
+        flex-wrap: wrap; gap: 6px;
+      }
+      .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+      .card-hd-gap { flex: 1; }
+      .card-body { padding: 14px 16px; }
+
+      /* ── Buttons ── */
+      button {
+        font: inherit; font-size: 13px; border: 1px solid var(--border);
+        border-radius: 6px; padding: 6px 13px; background: var(--surface); color: var(--text);
+        cursor: pointer; transition: all .15s; display: inline-flex; align-items: center;
+        gap: 5px; white-space: nowrap;
+      }
+      button:hover { background: var(--surface2); border-color: #cbd5e1; }
+      button:disabled { opacity: .5; cursor: default; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.primary:hover:not(:disabled) { background: var(--accent-h); }
+      button.ok-btn { background: #f0fdf4; border-color: #86efac; color: #166534; }
+      button.ok-btn:hover { background: #dcfce7; }
+      button.danger { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+      button.danger:hover { background: #fee2e2; }
+      button.sm { font-size: 12px; padding: 4px 10px; }
+
+      /* ── Form controls ── */
+      input, select, textarea {
+        font: inherit; font-size: 13px; border: 1px solid var(--border);
+        border-radius: 6px; padding: 6px 10px; background: var(--surface); color: var(--text);
+        transition: border-color .15s;
+      }
+      input:focus, select:focus, textarea:focus {
+        outline: none; border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(2,132,199,.1);
+      }
+      textarea { resize: vertical; }
+
+      /* ── Ports list ── */
+      .port-item {
+        display: flex; align-items: center; gap: 10px;
+        padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
+        margin-bottom: 6px; background: var(--surface2);
+      }
+      .port-path { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--accent); min-width: 110px; }
+      .port-meta { font-size: 12px; color: var(--muted); }
+
+      /* ── Runtime table ── */
+      table { width: 100%; border-collapse: collapse; }
+      th {
+        text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase;
+        letter-spacing: .5px; color: var(--muted); padding: 8px 12px;
+        border-bottom: 1px solid var(--border); background: var(--surface2);
+      }
+      td { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+      tr:last-child td { border-bottom: none; }
+      tbody tr:hover td { background: #f8fafc; }
+
+      /* ── Badges ── */
+      .badge {
+        display: inline-flex; align-items: center; gap: 4px;
+        padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: .4px;
+      }
+      .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+      .badge-open { background: #dcfce7; color: #166534; }
+      .badge-open .badge-dot { background: #16a34a; }
+      .badge-closed { background: #f1f5f9; color: #64748b; }
+      .badge-closed .badge-dot { background: #94a3b8; }
+      .badge-error { background: #fee2e2; color: #991b1b; }
+      .badge-error .badge-dot { background: #dc2626; }
+
+      /* ── Stats ── */
+      .stat-row { display: flex; gap: 16px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+      .stat-item span { color: var(--text); font-weight: 600; }
+
+      /* ── Config table inputs ── */
+      #configTable input, #configTable select { padding: 4px 6px; font-size: 12px; }
+
+      /* ── I/O section ── */
+      .field-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 5px; }
+      .field + .field { margin-top: 12px; }
+      .flex-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .flex-row > input { flex: 1; min-width: 80px; }
+
+      /* ── Split log panels ── */
+      .logs-split { display: grid; grid-template-columns: 1fr 1fr; height: 340px; }
+      .log-col { display: flex; flex-direction: column; overflow: hidden; }
+      .log-col + .log-col { border-left: 1px solid #30363d; }
+      .log-col-hd {
+        padding: 4px 10px; background: #161b22; flex-shrink: 0;
+        font-size: 10px; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .6px; color: #6e7681; border-bottom: 1px solid #30363d;
+      }
+      .log-col .log-entries { height: auto; flex: 1; }
+
+      /* ── Monitor log ── */
+      .log-wrap { background: #0d1117; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+      .log-bar {
+        display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+        background: #161b22; border-bottom: 1px solid #30363d;
+      }
+      .log-bar button {
+        background: #21262d; border-color: #30363d; color: #8b949e;
+        font-size: 12px; padding: 3px 10px; border-radius: 5px;
+      }
+      .log-bar button:hover { background: #30363d; color: #e6edf3; }
+      .log-bar button.active { background: #0284c7; border-color: #0284c7; color: #fff; }
+      .log-bar select {
+        background: #21262d; border-color: #30363d; color: #8b949e;
+        font-size: 12px; padding: 3px 8px; border-radius: 5px;
+      }
+      .log-bar-gap { flex: 1; }
+      .log-bar label { font-size: 12px; color: #8b949e; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+      .log-entries {
+        height: 320px; overflow-y: auto; padding: 6px 4px;
+        font-family: var(--mono); font-size: 12px; line-height: 1.6;
+      }
+      .log-entry { display: flex; gap: 8px; padding: 1px 8px; border-radius: 3px; }
+      .log-entry:hover { background: #161b22; }
+      .log-ts { color: #484f58; flex-shrink: 0; font-size: 11px; }
+      .log-tag {
+        flex-shrink: 0; font-size: 10px; font-weight: 700; border-radius: 3px;
+        padding: 1px 4px; text-align: center; line-height: 1.4;
+      }
+      .tag-tx  { background: #1c2a4a; color: #79b8ff; }
+      .tag-rx  { background: #0f2d1a; color: #56d364; }
+      .tag-sys { background: #1c2128; color: #8b949e; }
+      .tag-err { background: #2d1515; color: #ff7b72; }
+      .log-alias { color: #58a6ff; flex-shrink: 0; min-width: 50px; }
+      .log-data { color: #e6edf3; word-break: break-all; white-space: pre-wrap; }
+
+      /* ── Scrollbar ── */
+      ::-webkit-scrollbar { width: 5px; height: 5px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+      .log-entries::-webkit-scrollbar-thumb { background: #30363d; }
+
+      /* ── AI card ── */
+      .ai-backend-row {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+        margin-bottom: 8px; background: var(--surface2);
+      }
+      .ai-icon { font-size: 18px; flex-shrink: 0; }
+      .ai-backend-name { font-weight: 600; font-size: 13px; }
+      .ai-backend-detail { font-size: 12px; color: var(--muted); }
+      .ai-backend-gap { flex: 1; }
+
+      /* Progress bar */
+      .progress-wrap { margin: 8px 0; }
+      .progress-bar {
+        height: 6px; background: var(--border); border-radius: 3px; overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%; background: var(--accent); border-radius: 3px;
+        width: 0%; transition: width 0.3s;
+      }
+      .progress-label { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+      /* ── Misc ── */
+      .text-muted { color: var(--muted); font-size: 12px; }
+      .mono { font-family: var(--mono); font-size: 12px; }
+      .w-full { width: 100%; }
+      @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+      .pulsing { animation: pulse 1.5s ease-in-out infinite; }
+    </style>
+  </head>
+  <body>
+
+    <!-- Header -->
+    <header class="hdr">
+      <div class="hdr-logo">BaudBridge</div>
+      <div class="hdr-sep"></div>
+      <div class="hdr-conn">
+        <div class="conn-dot" id="connDot"></div>
+        <span id="connLabel">未连接</span>
+      </div>
+      <div class="hdr-spacer"></div>
+
+      <div class="hdr-refresh-row">
+        <label class="toggle"><input type="checkbox" id="autoToggle" /><span class="knob"></span></label>
+        <span>自动刷新</span>
+        <select id="refreshMs">
+          <option value="2000">2s</option>
+          <option value="5000" selected>5s</option>
+          <option value="10000">10s</option>
+          <option value="30000">30s</option>
+        </select>
+        <span id="nextRefresh" class="text-muted" style="color:#475569; font-size:11px;"></span>
+      </div>
+
+      <div class="hdr-sep"></div>
+      <input id="token" placeholder="Admin Token (可选)" />
+      <button id="saveToken">保存</button>
+      <button id="reloadAll" class="primary" id="reloadBtn">刷新全部</button>
+    </header>
+
+    <!-- Main -->
+    <main class="main">
+
+      <!-- Row 1: Ports + Runtime -->
+      <div class="row2">
+
+        <!-- Ports -->
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">Serial Ports</span>
+            <div class="card-hd-gap"></div>
+            <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;">
+              <label class="toggle"><input type="checkbox" id="hideBlankPorts" checked /><span class="knob"></span></label>
+              隐藏无信息端口
+            </label>
+            <span id="portsCount" class="text-muted">—</span>
+          </div>
+          <div class="card-body" id="portsList" style="max-height:200px; overflow-y:auto;">
+            <div class="text-muted">加载中...</div>
+          </div>
+        </div>
+
+        <!-- Runtime Devices -->
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">Runtime Devices</span>
+            <div class="card-hd-gap"></div>
+            <span id="lastRefresh" class="text-muted">—</span>
+          </div>
+          <div style="overflow:auto;">
+            <table id="runtimeTable">
+              <thead>
+                <tr>
+                  <th>Alias</th><th>Port</th><th>Baud</th><th>State</th><th>RX / TX</th>
+                </tr>
+              </thead>
+              <tbody id="runtimeBody">
+                <tr><td colspan="5" class="text-muted" style="text-align:center;padding:20px;">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Config -->
+      <div class="card">
+        <div class="card-hd">
+          <span class="card-title">Device Config</span>
+          <div class="card-hd-gap"></div>
+          <button id="addDevice" class="sm">+ 新增设备</button>
+          <button id="saveConfig" class="primary sm">保存并应用</button>
+        </div>
+        <div style="overflow:auto;">
+          <table id="configTable">
+            <thead>
+              <tr>
+                <th>Alias</th><th>Port</th><th>Baud Rate</th><th>Read Mode</th><th>Encoding</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="configBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Row 3: I/O Test + Monitor -->
+      <div class="grid-golden">
+
+        <!-- I/O Test -->
+        <div class="card">
+          <div class="card-hd"><span class="card-title">I/O Test</span></div>
+          <div class="card-body">
+
+            <div class="field">
+              <div class="field-label">设备 Alias</div>
+              <div class="flex-row">
+                <input id="ioAlias" placeholder="alias" style="max-width:140px;" />
+                <button id="openBtn" class="ok-btn">Open</button>
+                <button id="closeBtn" class="danger">Close</button>
+                <button id="statusBtn">Status</button>
+                <button id="tailBtn">Tail</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">Write</div>
+              <textarea id="writeData" rows="3" placeholder="要发送的数据..." class="w-full"></textarea>
+              <div class="flex-row" style="margin-top:6px;">
+                <button id="writeBtn" class="primary" style="flex:1;">发送</button>
+                <label style="font-size:13px; cursor:pointer; display:flex; align-items:center; gap:5px;">
+                  <input id="writeNewline" type="checkbox" checked /> Append \n
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">Request / Response</div>
+              <div class="flex-row" style="margin-bottom:6px;">
+                <input id="requestData" placeholder="请求内容" style="flex:2;" />
+                <input id="expectDelimiter" placeholder="分隔符 (默认 \n)" style="flex:1; min-width:100px;" />
+                <input id="timeoutMs" type="number" value="3000" placeholder="超时 ms" style="width:90px;" />
+              </div>
+              <button id="requestBtn" class="primary w-full">Request &amp; Wait</button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Monitor log -->
+        <div class="card" style="display:flex; flex-direction:column;">
+          <div class="card-hd">
+            <span class="card-title">Monitor Log</span>
+            <div class="card-hd-gap"></div>
+            <span id="logCount" class="text-muted">0 条</span>
+          </div>
+          <div class="log-wrap" style="flex:1;">
+            <div class="log-bar">
+              <button id="clearLog" class="sm">清空</button>
+              <button id="exportJson" class="sm">导出 JSON</button>
+              <button id="exportCsv" class="sm">导出 CSV</button>
+              <div class="log-bar-gap"></div>
+              <label class="log-bar">
+                <input type="checkbox" id="syncScroll" checked /> 同步滚动
+              </label>
+              <label class="log-bar" style="margin-left:6px;">
+                <input type="checkbox" id="autoScroll" checked /> 自动滚动
+              </label>
+            </div>
+            <div class="logs-split">
+              <div class="log-col">
+                <div class="log-col-hd">串口 IO &nbsp;(TX / RX)</div>
+                <div class="log-entries" id="serialLogEntries"></div>
+              </div>
+              <div class="log-col">
+                <div class="log-col-hd">系统 / AI</div>
+                <div class="log-entries" id="sysLogEntries"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <!-- AI Analysis -->
+      <div class="card" id="aiCard">
+        <div class="card-hd">
+          <span class="card-title">AI 串口分析</span>
+          <div class="card-hd-gap"></div>
+          <span class="badge badge-closed" id="aiBadge">检测中...</span>
+          <button id="aiRefreshStatus" class="sm">刷新状态</button>
+        </div>
+        <div class="card-body">
+          <div class="grid-golden">
+
+            <!-- Backend status -->
+            <div>
+              <div class="field-label" style="margin-bottom:8px;">后端状态</div>
+
+              <!-- Ollama -->
+              <div class="ai-backend-row" id="ollamaRow">
+                <span class="ai-icon">🦙</span>
+                <div>
+                  <div class="ai-backend-name">Ollama</div>
+                  <div class="ai-backend-detail" id="ollamaDetail">检测中...</div>
+                </div>
+                <div class="ai-backend-gap"></div>
+                <span class="badge badge-closed" id="ollamaBadge">—</span>
+              </div>
+
+              <!-- Transformers.js -->
+              <div class="ai-backend-row" id="transformersRow">
+                <span class="ai-icon">🤗</span>
+                <div>
+                  <div class="ai-backend-name">Transformers.js</div>
+                  <div class="ai-backend-detail" id="transformersDetail">检测中...</div>
+                </div>
+                <div class="ai-backend-gap"></div>
+                <span class="badge badge-closed" id="transformersBadge">—</span>
+              </div>
+
+              <!-- Download section -->
+              <div id="aiDownloadSection" style="display:none; margin-top:10px;">
+                <div class="progress-wrap" id="aiProgressWrap" style="display:none;">
+                  <div class="progress-bar"><div class="progress-fill" id="aiProgressFill"></div></div>
+                  <div class="progress-label" id="aiProgressLabel">准备下载...</div>
+                </div>
+                <button id="downloadModelBtn" class="primary w-full">下载 Qwen2.5-0.5B 模型 (~500 MB)</button>
+                <div class="text-muted" style="margin-top:6px;">
+                  模型将缓存至 <code>~/.cache/huggingface/hub</code>，仅下载一次。
+                </div>
+              </div>
+
+              <!-- Ollama setup hint -->
+              <div id="ollamaHint" style="display:none; margin-top:10px;" class="text-muted">
+                未检测到 Ollama，可访问
+                <a href="https://ollama.com" target="_blank" style="color:var(--accent);">ollama.com</a>
+                安装后运行：<code>ollama pull qwen2.5:0.5b</code>
+              </div>
+            </div>
+
+            <!-- Analysis panel -->
+            <div>
+              <div class="field">
+                <div class="field-label">分析内容</div>
+                <textarea id="aiDataInput" rows="5" placeholder="粘贴串口数据，或点击「抓取 Tail」自动填入..." class="w-full"></textarea>
+              </div>
+              <div class="field-label" style="margin:6px 0 4px;">上下文（可选）</div>
+              <input id="aiContext" placeholder="例：9600baud Modbus RTU 从机 0x01" class="w-full" style="margin-bottom:8px;" />
+              <div class="flex-row">
+                <button id="aiTailFill">抓取 Tail 填入</button>
+                <button id="analyzeBtn" class="primary" style="flex:1;" disabled>AI 分析</button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <script type="module" src="/ui.js"></script>
+  </body>
+</html>

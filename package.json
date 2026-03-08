@@ -1,0 +1,51 @@
+{
+  "name": "baudbridge-mcp",
+  "version": "0.1.0",
+  "description": "BaudBridge MCP server with serial bridge tools and local admin UI",
+  "type": "module",
+  "bin": {
+    "baudbridge-mcp": "./dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup && mkdir -p dist/admin && cp src/admin/ui.html src/admin/ui.js dist/admin/",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": [
+    "mcp",
+    "serialport",
+    "serial",
+    "bridge",
+    "admin"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "@serialport/parser-readline": "^13.0.0",
+    "express": "^5.1.0",
+    "serialport": "^13.0.0",
+    "yaml": "^2.8.1",
+    "zod": "^4.1.11"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "^3.8.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.7.2",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
